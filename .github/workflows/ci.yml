@@ -68,7 +68,7 @@ jobs:
       # Safe on Windows because .gitattributes checks the tree out with LF:
       # Git for Windows would otherwise hand `zig fmt` CRLF and it would reject
       # every file.
-      - name: zig fmt --check
+      - name: format check
         run: zig fmt --check build.zig src examples
 
       - name: zig build test
@@ -76,6 +76,9 @@ jobs:
 
       - name: zig build (release)
         run: zig build -Doptimize=ReleaseFast --summary all
+
+      - name: build examples
+        run: zig build examples
 
   # Cross-compile only (no test execution) for every Zig-supported target
   # we can't run natively in CI. Verifies the lib builds cleanly on all
@@ -113,5 +116,3 @@ jobs:
             zig-cache-cross-${{ matrix.target }}-${{ env.ZIG_VERSION }}-
       - name: build for ${{ matrix.target }}
         run: zig build -Dtarget=${{ matrix.target }} -Doptimize=ReleaseSafe
-
-
