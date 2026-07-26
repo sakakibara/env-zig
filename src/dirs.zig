@@ -18,11 +18,37 @@ const path = @import("path.zig");
 pub const Error = error{ NoHomeDir, OutOfMemory };
 
 /// The user's home directory. `HOME` on POSIX, `USERPROFILE` on Windows;
-/// `HOME` is honoured there too, since a POSIX-ish shell may well have set it.
+/// `HOME` is honoured there too, since a POSIX-ish shell may well have set it
+/// -- but only when it names an unambiguous Windows path
+/// (`isUnambiguousWindowsAbsolute`), so a POSIX-form `HOME` left behind by Git
+/// Bash or MSYS2 (`/c/Users/me`) falls through to `USERPROFILE` instead of
+/// resolving against whatever drive happens to be current.
 pub fn home(arena: std.mem.Allocator, env: Env) Error![]u8 {
-    if (env.get(arena, "HOME")) |v| return v;
+    return homeFor(arena, env, builtin.os.tag);
+}
+
+/// `home`, resolved against a named OS rather than the host's -- see the `*For`
+/// forms below for why.
+pub fn homeFor(arena: std.mem.Allocator, env: Env, os: std.Target.Os.Tag) Error![]u8 {
+    if (env.get(arena, "HOME")) |v| {
+        if (os != .windows or isUnambiguousWindowsAbsolute(v)) return v;
+        arena.free(v);
+    }
     if (env.get(arena, "USERPROFILE")) |v| return v;
     return error.NoHomeDir;
+}
+
+/// A Windows path absolute regardless of the process's current drive: one
+/// naming a drive letter (`C:\x`), or a UNC or device path. `isAbsoluteFor`
+/// alone will not do here -- Windows (and `std.fs.path.isAbsoluteWindows`
+/// after it) also calls a driveless rooted path like `/x` "absolute", but only
+/// relative to whichever drive happens to be current, so it names no stable
+/// home.
+fn isUnambiguousWindowsAbsolute(p: []const u8) bool {
+    return switch (std.fs.path.getWin32PathType(u8, p)) {
+        .drive_absolute, .unc_absolute, .local_device, .root_local_device => true,
+        .relative, .rooted, .drive_relative => false,
+    };
 }
 
 /// The user's login name, or null when the environment names none.
@@ -156,7 +182,7 @@ pub fn appDir(arena: std.mem.Allocator, base: []const u8, app: []const u8) Error
 fn baseDir(gpa: std.mem.Allocator, env: Env, os: std.Target.Os.Tag, base: Base) Error![]u8 {
     // Only the home is intermediate; an XDG or LOCALAPPDATA hit returns without
     // ever needing it, so it is resolved once and released either way.
-    const h = try home(gpa, env);
+    const h = try homeFor(gpa, env, os);
     defer gpa.free(h);
     return baseDirIn(gpa, env, os, base, h);
 }
@@ -213,6 +239,53 @@ test "home: HOME, then USERPROFILE, then an error" {
         try home(a, try envOf(a, &.{.{ "USERPROFILE", "C:\\Users\\me" }})),
     );
     try testing.expectError(error.NoHomeDir, home(a, try envOf(a, &.{})));
+}
+
+test "homeFor: a POSIX-form HOME on Windows loses to USERPROFILE" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    const cases = [_]struct {
+        name: []const u8,
+        os: std.Target.Os.Tag,
+        home_var: []const u8,
+        want: []const u8,
+    }{
+        .{
+            .name = "windows: a POSIX-form HOME falls through to USERPROFILE",
+            .os = .windows,
+            .home_var = "/c/Users/me",
+            .want = "C:\\Users\\me",
+        },
+        .{
+            .name = "windows: an absolute HOME wins over USERPROFILE",
+            .os = .windows,
+            .home_var = "C:\\Users\\other",
+            .want = "C:\\Users\\other",
+        },
+        .{
+            .name = "linux: HOME wins over USERPROFILE, shape unchecked",
+            .os = .linux,
+            .home_var = "/c/Users/me",
+            .want = "/c/Users/me",
+        },
+        .{
+            .name = "macos: HOME wins over USERPROFILE, shape unchecked",
+            .os = .macos,
+            .home_var = "/c/Users/me",
+            .want = "/c/Users/me",
+        },
+    };
+
+    for (cases) |c| {
+        const env = try envOf(a, &.{
+            .{ "HOME", c.home_var },
+            .{ "USERPROFILE", "C:\\Users\\me" },
+        });
+        errdefer std.debug.print("case failed: {s}\n", .{c.name});
+        try testing.expectEqualStrings(c.want, try homeFor(a, env, c.os));
+    }
 }
 
 test "configHome: XDG wins over every default" {
