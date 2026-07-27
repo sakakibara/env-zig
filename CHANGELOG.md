@@ -6,6 +6,16 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-07-27
+
+### Fixed
+
+- A POSIX-form `HOME` on Windows (`/c/Users/me`, as Git Bash or MSYS2 export
+  it) is now rejected in favour of `USERPROFILE`: it names no stable location,
+  resolving against whatever drive happens to be current. Home resolution on
+  Windows now requires a drive letter or a UNC/device path; non-Windows
+  resolution is unchanged.
+
 ## [0.1.1] - 2026-07-13
 
 ### Fixed
