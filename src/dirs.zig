@@ -221,6 +221,12 @@ pub fn contractTilde(gpa: std.mem.Allocator, env: Env, p: []const u8) Error![]u8
 
 const testing = std.testing;
 
+/// A home value the native-tag `home`/`expandTilde`/`contractTilde` paths will
+/// actually accept from the host running the test: Windows rejects a
+/// driveless `HOME`, so a fixture shared across platforms has to be
+/// drive-lettered there and POSIX-shaped everywhere else.
+const native_home = if (builtin.os.tag == .windows) "C:\\Users\\me" else "/home/me";
+
 fn envOf(a: std.mem.Allocator, pairs: []const [2][]const u8) !Env {
     const map = try a.create(std.process.Environ.Map);
     map.* = std.process.Environ.Map.init(a);
@@ -233,7 +239,7 @@ test "home: HOME, then USERPROFILE, then an error" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    try testing.expectEqualStrings("/home/me", try home(a, try envOf(a, &.{.{ "HOME", "/home/me" }})));
+    try testing.expectEqualStrings(native_home, try home(a, try envOf(a, &.{.{ "HOME", native_home }})));
     try testing.expectEqualStrings(
         "C:\\Users\\me",
         try home(a, try envOf(a, &.{.{ "USERPROFILE", "C:\\Users\\me" }})),
@@ -294,7 +300,7 @@ test "configHome: XDG wins over every default" {
     const a = arena.allocator();
 
     const env = try envOf(a, &.{
-        .{ "HOME", "/home/me" },
+        .{ "HOME", native_home },
         .{ "XDG_CONFIG_HOME", "/custom/config" },
     });
     try testing.expectEqualStrings("/custom/config", try configHome(a, env));
@@ -306,10 +312,10 @@ test "baseDir: an empty XDG value falls back to the default, not the cwd" {
     const a = arena.allocator();
 
     const env = try envOf(a, &.{
-        .{ "HOME", "/home/me" },
+        .{ "HOME", native_home },
         .{ "XDG_STATE_HOME", "" },
     });
-    const want = try std.fs.path.join(a, &.{ "/home/me", ".local", "state" });
+    const want = try std.fs.path.join(a, &.{ native_home, ".local", "state" });
     try testing.expectEqualStrings(want, try stateHome(a, env));
 }
 
@@ -317,11 +323,11 @@ test "expandTilde: ~ and ~/x expand; anything else passes through" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const env = try envOf(a, &.{.{ "HOME", "/home/me" }});
+    const env = try envOf(a, &.{.{ "HOME", native_home }});
 
-    try testing.expectEqualStrings("/home/me", try expandTilde(a, env, "~"));
+    try testing.expectEqualStrings(native_home, try expandTilde(a, env, "~"));
 
-    const want = try std.fs.path.join(a, &.{ "/home/me", "Code", "x" });
+    const want = try std.fs.path.join(a, &.{ native_home, "Code", "x" });
     try testing.expectEqualStrings(want, try expandTilde(a, env, "~/Code/x"));
 
     try testing.expectEqualStrings("/etc/hosts", try expandTilde(a, env, "/etc/hosts"));
@@ -332,12 +338,19 @@ test "contractTilde: the home prefix becomes ~, and a shared prefix is left alon
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const env = try envOf(a, &.{.{ "HOME", "/home/me" }});
+    const env = try envOf(a, &.{.{ "HOME", native_home }});
 
-    try testing.expectEqualStrings("~/Code", try contractTilde(a, env, "/home/me/Code"));
-    try testing.expectEqualStrings("~", try contractTilde(a, env, "/home/me"));
+    // contractTilde copies the matched tail's separator through verbatim, so
+    // the expectation has to use whichever one the fixture path actually
+    // carries -- the platform's native one, not a hardcoded `/`.
+    try testing.expectEqualStrings(
+        "~" ++ [1]u8{std.fs.path.sep} ++ "Code",
+        try contractTilde(a, env, native_home ++ [1]u8{std.fs.path.sep} ++ "Code"),
+    );
+    try testing.expectEqualStrings("~", try contractTilde(a, env, native_home));
     // A sibling that merely shares the prefix is not under home.
-    try testing.expectEqualStrings("/home/melon/x", try contractTilde(a, env, "/home/melon/x"));
+    const sibling = native_home ++ "lon" ++ [1]u8{std.fs.path.sep} ++ "x";
+    try testing.expectEqualStrings(sibling, try contractTilde(a, env, sibling));
     try testing.expectEqualStrings("/etc/hosts", try contractTilde(a, env, "/etc/hosts"));
 }
 
