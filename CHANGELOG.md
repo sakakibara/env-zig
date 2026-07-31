@@ -6,6 +6,23 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `dirs.expandTildeIn`: expand a leading `~` against a home the caller already
+  holds, the counterpart to `baseDirIn`. A program that keeps its own answer
+  for "no home in the environment" no longer has a second one derived behind
+  its back by `expandTilde`.
+
+### Fixed
+
+- `~\x` expands on Windows. `expandTilde` matched only `~` and `~/`, so the
+  spelling a PowerShell user actually types was left alone -- on the one
+  platform where in-process expansion is the only thing that makes `~` work at
+  all, since PowerShell passes it to a native program verbatim. What separates
+  is now the platform's own rule (`std.fs.path.isSep`): `/` everywhere, `\`
+  additionally on Windows. On POSIX a backslash stays an ordinary filename
+  byte, so `~\x` still names the relative path it always did.
+
 ## [0.1.2] - 2026-07-27
 
 ### Fixed

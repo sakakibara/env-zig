@@ -187,17 +187,44 @@ fn baseDir(gpa: std.mem.Allocator, env: Env, os: std.Target.Os.Tag, base: Base) 
     return baseDirIn(gpa, env, os, base, h);
 }
 
-/// Expands a leading `~` against the environment's home. `~` and `~/x` expand;
-/// any other path, absolute or relative, is returned unchanged. The `~/`-tail
-/// is `/`-delimited, so it nests with the platform's separator.
+/// True when `p` is a home-relative tilde path: `~` alone, or `~` followed by
+/// a path separator.
+///
+/// Which bytes separate is the platform's business, not the convention's:
+/// `/` everywhere, and `\` additionally on Windows, where PowerShell hands
+/// `~\x` to a native program verbatim and backslash is what a user there
+/// types. On POSIX a backslash is an ordinary filename byte, so `~\x` names a
+/// relative path and must stay one.
+///
+/// `~user` is deliberately not one of these. Resolving another account's home
+/// is not portable, so it passes through for the caller to accept or refuse
+/// rather than being silently read as a directory named `~user`.
+fn isTildeHome(p: []const u8) bool {
+    if (p.len == 0 or p[0] != '~') return false;
+    if (p.len == 1) return true;
+    return std.fs.path.isSep(p[1]);
+}
+
+/// Expands a leading `~` against a home the caller already has -- the
+/// counterpart to `baseDirIn`, for a program that keeps its own answer for
+/// "no home in the environment" and must not have a second one derived
+/// behind its back. Any other path, absolute or relative, is returned
+/// unchanged.
+pub fn expandTildeIn(gpa: std.mem.Allocator, home_dir: []const u8, p: []const u8) Error![]u8 {
+    if (!isTildeHome(p)) return gpa.dupe(u8, p);
+    if (p.len == 1) return gpa.dupe(u8, home_dir);
+    // The tail keeps whichever separator it arrived with: `joinRel` splits a
+    // `/`-delimited tail into segments, and a `\`-delimited one is already
+    // in the native form of the only platform that produces it.
+    return path.joinRel(gpa, home_dir, p[2..]);
+}
+
+/// `expandTildeIn` against the environment's home.
 pub fn expandTilde(gpa: std.mem.Allocator, env: Env, p: []const u8) Error![]u8 {
-    if (!std.mem.eql(u8, p, "~") and !std.mem.startsWith(u8, p, "~/")) {
-        return gpa.dupe(u8, p);
-    }
+    if (!isTildeHome(p)) return gpa.dupe(u8, p);
     const h = try home(gpa, env);
-    if (p.len == 1) return h;
     defer gpa.free(h);
-    return path.joinRel(gpa, h, p[2..]);
+    return expandTildeIn(gpa, h, p);
 }
 
 /// Contracts a leading home into `~`, the inverse of `expandTilde`: for prose
@@ -317,6 +344,46 @@ test "baseDir: an empty XDG value falls back to the default, not the cwd" {
     });
     const want = try std.fs.path.join(a, &.{ native_home, ".local", "state" });
     try testing.expectEqualStrings(want, try stateHome(a, env));
+}
+
+test "expandTilde: a backslash separates only where the platform says so" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const env = try envOf(a, &.{.{ "HOME", native_home }});
+
+    // Windows: `~\x` is what a PowerShell user types, and PowerShell hands
+    // `~` to a native program verbatim, so expanding it here is the only
+    // thing that makes the spelling work at all.
+    //
+    // POSIX: a backslash is an ordinary filename byte. `~\x` names a
+    // relative path whose first component is literally `~\x`, and rewriting
+    // it would change which file a legal path refers to.
+    if (@import("builtin").os.tag == .windows) {
+        const want = try std.fs.path.join(a, &.{ native_home, "Code\\x" });
+        try testing.expectEqualStrings(want, try expandTilde(a, env, "~\\Code\\x"));
+    } else {
+        try testing.expectEqualStrings("~\\Code\\x", try expandTilde(a, env, "~\\Code\\x"));
+    }
+}
+
+test "expandTildeIn: expands against a home the caller already holds" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    // No Env at all: a program with its own answer for "no home named" must
+    // not have a second one derived behind its back.
+    try testing.expectEqualStrings(native_home, try expandTildeIn(a, native_home, "~"));
+    const want = try std.fs.path.join(a, &.{ native_home, "Code", "x" });
+    try testing.expectEqualStrings(want, try expandTildeIn(a, native_home, "~/Code/x"));
+
+    // Untouched: absolute, plainly relative, and another account's home.
+    try testing.expectEqualStrings("/etc/hosts", try expandTildeIn(a, native_home, "/etc/hosts"));
+    try testing.expectEqualStrings("Code/x", try expandTildeIn(a, native_home, "Code/x"));
+    try testing.expectEqualStrings("~notme/x", try expandTildeIn(a, native_home, "~notme/x"));
+    // A file whose name merely starts with a tilde is not a home reference.
+    try testing.expectEqualStrings("~backup", try expandTildeIn(a, native_home, "~backup"));
 }
 
 test "expandTilde: ~ and ~/x expand; anything else passes through" {
