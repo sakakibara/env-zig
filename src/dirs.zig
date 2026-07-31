@@ -210,7 +210,15 @@ fn isTildeHome(p: []const u8) bool {
 /// "no home in the environment" and must not have a second one derived
 /// behind its back. Any other path, absolute or relative, is returned
 /// unchanged.
-pub fn expandTildeIn(gpa: std.mem.Allocator, home_dir: []const u8, p: []const u8) Error![]u8 {
+/// Cannot fail with `NoHomeDir`: the home arrives from the caller, so
+/// allocation is the only way this goes wrong. The narrower set is the point
+/// -- a caller that already knows it has a home should not have to handle,
+/// or silently carry, an error it can never receive.
+pub fn expandTildeIn(
+    gpa: std.mem.Allocator,
+    home_dir: []const u8,
+    p: []const u8,
+) std.mem.Allocator.Error![]u8 {
     if (!isTildeHome(p)) return gpa.dupe(u8, p);
     if (p.len == 1) return gpa.dupe(u8, home_dir);
     // The tail keeps whichever separator it arrived with: `joinRel` splits a

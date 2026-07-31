@@ -6,6 +6,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-07-31
+
+### Fixed
+
+- `dirs.expandTildeIn` no longer declares `NoHomeDir`, which it cannot return:
+  the home arrives from the caller, so allocation is its only failure. The
+  shared `Error` alias made the signature claim otherwise, forcing a caller
+  that already holds a home to handle an error it can never receive.
+
 ## [0.2.0] - 2026-07-31
 
 ### Added
