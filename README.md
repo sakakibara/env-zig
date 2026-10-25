@@ -81,7 +81,7 @@ const env_dep = b.dependency("env", .{ .target = target, .optimize = optimize })
 exe.root_module.addImport("env", env_dep.module("env"));
 ```
 
-Requires Zig 0.16.0.
+Requires Zig 0.17.0.
 
 ## Reference
 
