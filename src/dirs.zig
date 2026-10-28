@@ -40,12 +40,12 @@ pub fn homeFor(arena: std.mem.Allocator, env: Env, os: std.Target.Os.Tag) Error!
 
 /// A Windows path absolute regardless of the process's current drive: one
 /// naming a drive letter (`C:\x`), or a UNC or device path. `isAbsoluteFor`
-/// alone will not do here -- Windows (and `std.fs.path.isAbsoluteWindows`
+/// alone will not do here -- Windows (and `std.Io.Dir.path.isAbsoluteWindows`
 /// after it) also calls a driveless rooted path like `/x` "absolute", but only
 /// relative to whichever drive happens to be current, so it names no stable
 /// home.
 fn isUnambiguousWindowsAbsolute(p: []const u8) bool {
-    return switch (std.fs.path.getWin32PathType(u8, p)) {
+    return switch (std.Io.Dir.path.getWin32PathType(u8, p)) {
         .drive_absolute, .unc_absolute, .local_device, .root_local_device => true,
         .relative, .rooted, .drive_relative => false,
     };
@@ -169,9 +169,9 @@ pub fn baseDirIn(
 /// it the way that OS would.
 fn isAbsoluteFor(os: std.Target.Os.Tag, p: []const u8) bool {
     return if (os == .windows)
-        std.fs.path.isAbsoluteWindows(p)
+        std.Io.Dir.path.isAbsoluteWindows(p)
     else
-        std.fs.path.isAbsolutePosix(p);
+        std.Io.Dir.path.isAbsolutePosix(p);
 }
 
 /// A base directory named for one application: `<base>/<app>`.
@@ -202,7 +202,7 @@ fn baseDir(gpa: std.mem.Allocator, env: Env, os: std.Target.Os.Tag, base: Base) 
 fn isTildeHome(p: []const u8) bool {
     if (p.len == 0 or p[0] != '~') return false;
     if (p.len == 1) return true;
-    return std.fs.path.isSep(p[1]);
+    return std.Io.Dir.path.isSep(p[1]);
 }
 
 /// Expands a leading `~` against a home the caller already has -- the
@@ -250,8 +250,8 @@ pub fn contractTilde(gpa: std.mem.Allocator, env: Env, p: []const u8) Error![]u8
 
     const rest = p[h.len..];
     if (rest.len == 0) return gpa.dupe(u8, "~");
-    if (!std.fs.path.isSep(rest[0]) and rest[0] != '/') return gpa.dupe(u8, p);
-    return std.fmt.allocPrint(gpa, "~{s}", .{rest}) catch error.OutOfMemory;
+    if (!std.Io.Dir.path.isSep(rest[0]) and rest[0] != '/') return gpa.dupe(u8, p);
+    return gpa.print("~{s}", .{rest});
 }
 
 const testing = std.testing;
@@ -350,7 +350,7 @@ test "baseDir: an empty XDG value falls back to the default, not the cwd" {
         .{ "HOME", native_home },
         .{ "XDG_STATE_HOME", "" },
     });
-    const want = try std.fs.path.join(a, &.{ native_home, ".local", "state" });
+    const want = try std.Io.Dir.path.join(a, &.{ native_home, ".local", "state" });
     try testing.expectEqualStrings(want, try stateHome(a, env));
 }
 
@@ -368,7 +368,7 @@ test "expandTilde: a backslash separates only where the platform says so" {
     // relative path whose first component is literally `~\x`, and rewriting
     // it would change which file a legal path refers to.
     if (@import("builtin").os.tag == .windows) {
-        const want = try std.fs.path.join(a, &.{ native_home, "Code\\x" });
+        const want = try std.Io.Dir.path.join(a, &.{ native_home, "Code\\x" });
         try testing.expectEqualStrings(want, try expandTilde(a, env, "~\\Code\\x"));
     } else {
         try testing.expectEqualStrings("~\\Code\\x", try expandTilde(a, env, "~\\Code\\x"));
@@ -383,7 +383,7 @@ test "expandTildeIn: expands against a home the caller already holds" {
     // No Env at all: a program with its own answer for "no home named" must
     // not have a second one derived behind its back.
     try testing.expectEqualStrings(native_home, try expandTildeIn(a, native_home, "~"));
-    const want = try std.fs.path.join(a, &.{ native_home, "Code", "x" });
+    const want = try std.Io.Dir.path.join(a, &.{ native_home, "Code", "x" });
     try testing.expectEqualStrings(want, try expandTildeIn(a, native_home, "~/Code/x"));
 
     // Untouched: absolute, plainly relative, and another account's home.
@@ -402,7 +402,7 @@ test "expandTilde: ~ and ~/x expand; anything else passes through" {
 
     try testing.expectEqualStrings(native_home, try expandTilde(a, env, "~"));
 
-    const want = try std.fs.path.join(a, &.{ native_home, "Code", "x" });
+    const want = try std.Io.Dir.path.join(a, &.{ native_home, "Code", "x" });
     try testing.expectEqualStrings(want, try expandTilde(a, env, "~/Code/x"));
 
     try testing.expectEqualStrings("/etc/hosts", try expandTilde(a, env, "/etc/hosts"));
@@ -419,12 +419,12 @@ test "contractTilde: the home prefix becomes ~, and a shared prefix is left alon
     // the expectation has to use whichever one the fixture path actually
     // carries -- the platform's native one, not a hardcoded `/`.
     try testing.expectEqualStrings(
-        "~" ++ [1]u8{std.fs.path.sep} ++ "Code",
-        try contractTilde(a, env, native_home ++ [1]u8{std.fs.path.sep} ++ "Code"),
+        "~" ++ [1]u8{std.Io.Dir.path.sep} ++ "Code",
+        try contractTilde(a, env, native_home ++ [1]u8{std.Io.Dir.path.sep} ++ "Code"),
     );
     try testing.expectEqualStrings("~", try contractTilde(a, env, native_home));
     // A sibling that merely shares the prefix is not under home.
-    const sibling = native_home ++ "lon" ++ [1]u8{std.fs.path.sep} ++ "x";
+    const sibling = native_home ++ "lon" ++ [1]u8{std.Io.Dir.path.sep} ++ "x";
     try testing.expectEqualStrings(sibling, try contractTilde(a, env, sibling));
     try testing.expectEqualStrings("/etc/hosts", try contractTilde(a, env, "/etc/hosts"));
 }
@@ -453,7 +453,7 @@ test "the *For forms pin every platform's answer from any host" {
         "C:\\Users\\me\\AppData\\Local",
         try dataHomeFor(a, env, .windows),
     );
-    const posix_want = try std.fs.path.join(a, &.{ "/home/me", ".local", "share" });
+    const posix_want = try std.Io.Dir.path.join(a, &.{ "/home/me", ".local", "share" });
     try testing.expectEqualStrings(posix_want, try dataHomeFor(a, env, .linux));
     try testing.expectEqualStrings(posix_want, try dataHomeFor(a, env, .macos));
 }
@@ -465,7 +465,7 @@ test "a relative XDG base is invalid, and ignored" {
 
     for ([_][]const u8{ "", "relative/cfg" }) |bad| {
         const env = try envOf(a, &.{ .{ "HOME", "/home/me" }, .{ "XDG_CONFIG_HOME", bad } });
-        const want = try std.fs.path.join(a, &.{ "/home/me", ".config" });
+        const want = try std.Io.Dir.path.join(a, &.{ "/home/me", ".config" });
         try testing.expectEqualStrings(want, try configHomeFor(a, env, .linux));
     }
 }

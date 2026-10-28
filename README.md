@@ -60,7 +60,7 @@ not exist -- `HOST_NAME_MAX` is not even a number there.
 A relative path written in config, a data file, or a repository is
 `/`-delimited on every platform: `.config/git/config` names the same file
 whoever wrote it. A filesystem path uses the platform's separator. The two are
-not interchangeable, and `std.fs.path.join` does not distinguish them:
+not interchangeable, and `std.Io.Dir.path.join` does not distinguish them:
 
 - splice a `/`-delimited tail onto a native base and the separators come out
   mixed (`C:\Users\me\.config/git/config`);

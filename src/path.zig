@@ -4,7 +4,7 @@
 //! `/`-delimited on every platform: `.config/git/config` names the same file
 //! whoever wrote it. A filesystem path uses the platform's separator.
 //!
-//! Splicing the first onto the second with `std.fs.path.join` leaves the
+//! Splicing the first onto the second with `std.Io.Dir.path.join` leaves the
 //! separators mixed (`C:\Users\me\.config/git/config`), and building the first
 //! with `join` produces a string no other platform can match. Split it, and let
 //! each segment nest with the platform's own separator.
@@ -25,7 +25,7 @@ pub fn joinRel(allocator: std.mem.Allocator, base: []const u8, rel: []const u8) 
     while (it.next()) |seg| {
         if (seg.len != 0) try parts.append(allocator, seg);
     }
-    return std.fs.path.join(allocator, parts.items) catch error.OutOfMemory;
+    return std.Io.Dir.path.join(allocator, parts.items) catch error.OutOfMemory;
 }
 
 /// Join `segments` into a `/`-delimited relative path, whatever the platform's
@@ -60,9 +60,9 @@ pub fn joinSegments(allocator: std.mem.Allocator, segments: []const []const u8) 
 /// separator already is one.
 pub fn toRel(allocator: std.mem.Allocator, path: []const u8) error{OutOfMemory}![]u8 {
     const out = try allocator.dupe(u8, path);
-    if (std.fs.path.sep != rel_sep) {
+    if (std.Io.Dir.path.sep != rel_sep) {
         for (out) |*c| {
-            if (c.* == std.fs.path.sep) c.* = rel_sep;
+            if (c.* == std.Io.Dir.path.sep) c.* = rel_sep;
         }
     }
     return out;
@@ -75,13 +75,13 @@ pub fn relUnder(allocator: std.mem.Allocator, base: []const u8, path: []const u8
     if (trimmed.len == 0 or !std.mem.startsWith(u8, path, trimmed)) return null;
 
     const tail = path[trimmed.len..];
-    if (tail.len == 0 or !std.fs.path.isSep(tail[0])) return null;
+    if (tail.len == 0 or !std.Io.Dir.path.isSep(tail[0])) return null;
     return try toRel(allocator, tail[1..]);
 }
 
 fn trimTrailingSep(p: []const u8) []const u8 {
     var end = p.len;
-    while (end > 0 and std.fs.path.isSep(p[end - 1])) end -= 1;
+    while (end > 0 and std.Io.Dir.path.isSep(p[end - 1])) end -= 1;
     return p[0..end];
 }
 
@@ -92,7 +92,7 @@ test "joinRel: each segment nests with the platform separator" {
     const got = try joinRel(a, "/home/me", ".config/git/config");
     defer a.free(got);
 
-    const want = try std.fs.path.join(a, &.{ "/home/me", ".config", "git", "config" });
+    const want = try std.Io.Dir.path.join(a, &.{ "/home/me", ".config", "git", "config" });
     defer a.free(want);
     try testing.expectEqualStrings(want, got);
 }
@@ -106,7 +106,7 @@ test "joinSegments: always slash-delimited, skipping empty segments" {
 
 test "toRel: rewrites the platform separator" {
     const a = testing.allocator;
-    const native = try std.fs.path.join(a, &.{ "src", ".config", "git" });
+    const native = try std.Io.Dir.path.join(a, &.{ "src", ".config", "git" });
     defer a.free(native);
 
     const got = try toRel(a, native);
@@ -116,9 +116,9 @@ test "toRel: rewrites the platform separator" {
 
 test "relUnder: strips the base and yields a slash path on every platform" {
     const a = testing.allocator;
-    const base = try std.fs.path.join(a, &.{ "/home", "me" });
+    const base = try std.Io.Dir.path.join(a, &.{ "/home", "me" });
     defer a.free(base);
-    const full = try std.fs.path.join(a, &.{ base, ".config", "git", "config" });
+    const full = try std.Io.Dir.path.join(a, &.{ base, ".config", "git", "config" });
     defer a.free(full);
 
     const got = (try relUnder(a, base, full)).?;
