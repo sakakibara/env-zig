@@ -6,10 +6,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-03
+
 ### Changed
 
 - **Breaking:** requires Zig 0.17.0 (`minimum_zig_version`). On Zig 0.16,
-  stay on 0.2.x.
+  stay on 0.2.x:
+  `zig fetch --save https://github.com/sakakibara/env-zig/archive/refs/tags/v0.2.1.tar.gz`.
+  0.2.x takes fixes on the `zig-0.16` branch; the README's Compatibility
+  section gives the dates.
 
 ## [0.2.1] - 2026-07-31
 
@@ -81,6 +86,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `/`-delimited relative path (as config and repositories write it) apart from
   a native filesystem path, which `std.fs.path.join` does not distinguish.
 
-[Unreleased]: https://github.com/sakakibara/env-zig/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/sakakibara/env-zig/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/sakakibara/env-zig/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/sakakibara/env-zig/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/sakakibara/env-zig/compare/v0.1.2...v0.2.0
+[0.1.2]: https://github.com/sakakibara/env-zig/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/sakakibara/env-zig/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/sakakibara/env-zig/releases/tag/v0.1.0

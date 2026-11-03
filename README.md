@@ -73,7 +73,7 @@ platform's own separator; `path.relUnder` goes back the other way.
 ## Install
 
 ```sh
-zig fetch --save https://github.com/sakakibara/env-zig/archive/refs/tags/v0.1.0.tar.gz
+zig fetch --save https://github.com/sakakibara/env-zig/archive/refs/tags/v0.3.0.tar.gz
 ```
 
 ```zig
@@ -81,7 +81,30 @@ const env_dep = b.dependency("env", .{ .target = target, .optimize = optimize })
 exe.root_module.addImport("env", env_dep.module("env"));
 ```
 
-Requires Zig 0.17.0.
+Requires Zig 0.17. For Zig 0.16, use 0.2.1
+(`zig fetch --save https://github.com/sakakibara/env-zig/archive/refs/tags/v0.2.1.tar.gz`).
+
+## Compatibility
+
+- **Zig:** 0.17 (`minimum_zig_version = 0.17.0`).
+- **Zig 0.16:** 0.2.x, on the `zig-0.16` branch from 0.2.1. It takes
+  non-breaking fixes that port without redesign through 2027-05-03 (through
+  2027-02-03 at the earliest if a branch for a newer Zig opens sooner), and
+  security and data-loss fixes through 2027-11-03. A fix that does not
+  port is listed here. Either date moves earlier only with 90 days' notice
+  in this section.
+- **Pull requests:** against `main`; a fix that applies only to Zig 0.16,
+  against `zig-0.16`.
+- **Pins:**
+
+  | Using Zig | Pin |
+  | --- | --- |
+  | 0.16 | `v0.2.1` (`zig fetch --save https://github.com/sakakibara/env-zig/archive/refs/tags/v0.2.1.tar.gz`) |
+
+- **Versioning:** semantic versioning. Before 1.0, a minor release (0.y.0)
+  may break and a patch (0.y.z) never does. Breaking changes are marked
+  **Breaking** in the [CHANGELOG](CHANGELOG.md), and their commits are
+  marked with `!` in the subject.
 
 ## Reference
 
