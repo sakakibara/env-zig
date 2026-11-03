@@ -81,7 +81,9 @@ const env_dep = b.dependency("env", .{ .target = target, .optimize = optimize })
 exe.root_module.addImport("env", env_dep.module("env"));
 ```
 
-Requires Zig 0.16.0.
+Requires Zig 0.16. This branch carries 0.2.x for Zig 0.16; its support
+dates are in the
+[Compatibility section on main](https://github.com/sakakibara/env-zig#compatibility).
 
 ## Reference
 
