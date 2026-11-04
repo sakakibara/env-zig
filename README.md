@@ -88,9 +88,9 @@ Requires Zig 0.17. For Zig 0.16, use 0.2.1
 
 - **Zig:** 0.17 (`minimum_zig_version = 0.17.0`).
 - **Zig 0.16:** 0.2.x, on the `zig-0.16` branch from 0.2.1. It takes
-  non-breaking fixes that port without redesign through 2027-05-03 (through
-  2027-02-03 at the earliest if a branch for a newer Zig opens sooner), and
-  security and data-loss fixes through 2027-11-03. A fix that does not
+  non-breaking fixes that port without redesign through 2027-05-04 (through
+  2027-02-04 at the earliest if a branch for a newer Zig opens sooner), and
+  security and data-loss fixes through 2027-11-04. A fix that does not
   port is listed here. Either date moves earlier only with 90 days' notice
   in this section.
 - **Pull requests:** against `main`; a fix that applies only to Zig 0.16,
