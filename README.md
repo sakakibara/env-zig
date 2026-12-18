@@ -73,7 +73,7 @@ platform's own separator; `path.relUnder` goes back the other way.
 ## Install
 
 ```sh
-zig fetch --save https://github.com/sakakibara/env-zig/archive/refs/tags/v0.1.0.tar.gz
+zig fetch --save https://github.com/sakakibara/env-zig/archive/refs/tags/v0.2.1.tar.gz
 ```
 
 ```zig
